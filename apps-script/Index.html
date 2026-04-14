@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <base target="_top">
+    <meta charset="utf-8">
+    <style>
+      :root {
+        --bg: #f5f7fb;
+        --card: #ffffff;
+        --text: #1f2937;
+        --muted: #6b7280;
+        --brand: #1d4ed8;
+        --brand-soft: #dbeafe;
+        --danger: #b91c1c;
+        --danger-soft: #fee2e2;
+        --line: #e5e7eb;
+        --success: #047857;
+        --success-soft: #d1fae5;
+        --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      .app {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 16px 14px 32px;
+      }
+
+      .hero {
+        padding: 14px 14px 18px;
+      }
+
+      .hero-title {
+        margin: 0;
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+      }
+
+      .hero-sub {
+        margin: 6px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .card {
+        background: var(--card);
+        border-radius: 18px;
+        padding: 16px;
+        box-shadow: var(--shadow);
+        margin-bottom: 14px;
+      }
+
+      .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .row.between {
+        justify-content: space-between;
+        align-items: center;
+      }
+
+      .stack {
+        display: grid;
+        gap: 10px;
+      }
+
+      .field {
+        display: grid;
+        gap: 6px;
+      }
+
+      .label {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--muted);
+      }
+
+      input[type="date"],
+      input[type="datetime-local"],
+      input[type="text"],
+      textarea {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+        font-size: 16px;
+        background: #fff;
+      }
+
+      textarea {
+        resize: vertical;
+        min-height: 80px;
+      }
+
+      .transport-group {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .transport-btn {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: #fff;
+        padding: 12px 10px;
+        font-size: 15px;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+      }
+
+      .transport-btn.active {
+        background: var(--brand-soft);
+        border-color: var(--brand);
+        color: var(--brand);
+      }
+
+      .action-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .btn {
+        border: none;
+        border-radius: 14px;
+        padding: 14px 16px;
+        font-size: 16px;
+        font-weight: 800;
+        cursor: pointer;
+      }
+
+      .btn:disabled {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
+
+      .btn-primary {
+        background: var(--brand);
+        color: #fff;
+      }
+
+      .btn-secondary {
+        background: #111827;
+        color: #fff;
+      }
+
+      .btn-outline {
+        background: #fff;
+        color: var(--text);
+        border: 1px solid var(--line);
+      }
+
+      .btn-danger {
+        background: var(--danger);
+        color: #fff;
+      }
+
+      .summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .summary-box {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 12px;
+        background: #fff;
+      }
+
+      .summary-label {
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+
+      .summary-value {
+        font-size: 22px;
+        font-weight: 800;
+      }
+
+      .status-open,
+      .status-closed {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 800;
+      }
+
+      .status-open {
+        background: var(--success-soft);
+        color: var(--success);
+      }
+
+      .status-closed {
+        background: #f3f4f6;
+        color: #374151;
+      }
+
+      .session-list {
+        display: grid;
+        gap: 10px;
+      }
+
+      .session-card {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 14px;
+      }
+
+      .session-main {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: flex-start;
+      }
+
+      .session-time {
+        font-size: 18px;
+        font-weight: 800;
+      }
+
+      .session-meta {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 4px;
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .session-note {
+        margin-top: 8px;
+        font-size: 14px;
+        white-space: pre-wrap;
+      }
+
+      .small-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .small-btn {
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: 10px;
+        padding: 8px 10px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .banner {
+        display: none;
+        margin-bottom: 14px;
+        border-radius: 14px;
+        padding: 12px 14px;
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .banner.success {
+        display: block;
+        background: var(--success-soft);
+        color: var(--success);
+      }
+
+      .banner.error {
+        display: block;
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+
+      .muted {
+        color: var(--muted);
+      }
+
+      .empty {
+        border: 1px dashed var(--line);
+        border-radius: 16px;
+        padding: 20px;
+        text-align: center;
+        color: var(--muted);
+      }
+
+      .top-actions {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .modal {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.45);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+      }
+
+      .modal.open {
+        display: flex;
+      }
+
+      .modal-body {
+        width: min(560px, 100%);
+        background: #fff;
+        border-radius: 22px;
+        padding: 18px;
+        box-shadow: var(--shadow);
+      }
+
+      .modal-title {
+        margin: 0 0 10px;
+        font-size: 22px;
+        font-weight: 800;
+      }
+
+      .setup-box {
+        border: 1px dashed var(--line);
+        border-radius: 16px;
+        padding: 14px;
+        background: #fff;
+      }
+
+      .hint-list {
+        margin: 0;
+        padding-left: 18px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .link {
+        color: var(--brand);
+        text-decoration: none;
+        font-weight: 700;
+      }
+
+      .link:hover {
+        text-decoration: underline;
+      }
+
+      .loading {
+        opacity: 0.6;
+        pointer-events: none;
+      }
+
+      @media (max-width: 640px) {
+        .summary {
+          grid-template-columns: 1fr;
+        }
+
+        .session-main {
+          flex-direction: column;
+        }
+
+        .summary-value {
+          font-size: 20px;
+        }
+
+        .hero-title {
+          font-size: 24px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app" id="appRoot">
+      <div class="hero">
+        <h1 class="hero-title"><?= appName ?></h1>
+        <p class="hero-sub">スマホ打刻 + Google Spreadsheet 確認向け / version <?= version ?></p>
+      </div>
+
+      <div id="banner" class="banner"></div>
+
+      <div id="setupCard" class="card" style="display:none;">
+        <div class="stack">
+          <div>
+            <div class="label">初期設定</div>
+            <div style="font-size:18px;font-weight:800;margin-top:4px;">最初の 1 回だけバックエンドを設定します</div>
+            <p class="muted" style="margin:8px 0 0;">新規スプレッドシートを自動作成するか、既存の Spreadsheet URL / ID を登録してください。</p>
+          </div>
+
+          <div class="setup-box stack">
+            <div class="field">
+              <label class="label" for="newSpreadsheetTitle">新規作成する場合のファイル名</label>
+              <input id="newSpreadsheetTitle" type="text" value="個人用出勤台帳 データ">
+            </div>
+            <button class="btn btn-primary" id="createSpreadsheetBtn">新規スプレッドシートを作成して初期化</button>
+          </div>
+
+          <div class="setup-box stack">
+            <div class="field">
+              <label class="label" for="spreadsheetIdInput">既存の Spreadsheet URL / ID</label>
+              <input id="spreadsheetIdInput" type="text" placeholder="https://docs.google.com/spreadsheets/d/... または ID">
+            </div>
+            <div class="row">
+              <button class="btn btn-outline" id="saveSpreadsheetBtn">ID を保存</button>
+              <button class="btn btn-primary" id="initializeBtn">保存済みの Spreadsheet を初期化</button>
+            </div>
+          </div>
+
+          <div class="setup-box">
+            <div class="label">セットアップの流れ</div>
+            <ol id="setupHints" class="hint-list"></ol>
+          </div>
+        </div>
+      </div>
+
+      <div id="mainArea" style="display:none;">
+        <div class="card">
+          <div class="row between">
+            <div>
+              <div class="label">表示日</div>
+              <input type="date" id="targetDate">
+            </div>
+            <div class="top-actions">
+              <a id="sheetLink" class="link" href="#" target="_blank" rel="noopener">Spreadsheet を開く</a>
+              <button class="small-btn" id="refreshBtn">再読み込み</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div class="field">
+            <label class="label">移動方法</label>
+            <div class="transport-group" id="transportButtons"></div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="noteInput">メモ（任意）</label>
+            <textarea id="noteInput" placeholder="訪問先や作業内容を任意で記録"></textarea>
+          </div>
+
+          <div class="action-grid">
+            <button class="btn btn-primary" id="clockInBtn">出勤を記録</button>
+            <button class="btn btn-secondary" id="clockOutBtn">退勤を記録</button>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div class="row between">
+            <div>
+              <div class="label">本日の状況</div>
+              <div id="openStatusText" style="font-size:18px;font-weight:800;margin-top:4px;">読み込み中...</div>
+            </div>
+            <div id="openStatusBadge" class="status-closed">未稼働</div>
+          </div>
+
+          <div class="summary">
+            <div class="summary-box">
+              <div class="summary-label">合計時間</div>
+              <div class="summary-value" id="summaryTotal">0h 00m</div>
+            </div>
+            <div class="summary-box">
+              <div class="summary-label">セッション数</div>
+              <div class="summary-value" id="summaryCount">0</div>
+            </div>
+            <div class="summary-box">
+              <div class="summary-label">未退勤</div>
+              <div class="summary-value" id="summaryOpen">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row between" style="margin-bottom:10px;">
+            <div>
+              <div class="label">記録一覧</div>
+              <div style="font-size:18px;font-weight:800;margin-top:4px;">1日に何度でも打刻できます</div>
+            </div>
+          </div>
+          <div id="sessionList" class="session-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" id="editModal">
+      <div class="modal-body">
+        <div class="row between">
+          <h2 class="modal-title">記録を編集</h2>
+          <button class="small-btn" id="closeModalBtn">閉じる</button>
+        </div>
+
+        <div class="stack">
+          <div class="field">
+            <label class="label" for="editStartAt">開始時刻</label>
+            <input type="datetime-local" id="editStartAt">
+          </div>
+
+          <div class="field">
+            <label class="label" for="editEndAt">終了時刻（未入力なら未退勤のまま）</label>
+            <input type="datetime-local" id="editEndAt">
+          </div>
+
+          <div class="field">
+            <label class="label">移動方法</label>
+            <div class="transport-group" id="editTransportButtons"></div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="editNote">メモ</label>
+            <textarea id="editNote"></textarea>
+          </div>
+
+          <div class="row">
+            <button class="btn btn-primary" id="saveEditBtn">保存</button>
+            <button class="btn btn-danger" id="deleteBtn">削除</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const state = {
+        data: null,
+        selectedTransport: 'car',
+        editTransport: 'car',
+        currentDate: '',
+        editingSession: null,
+        loading: false,
+        bootstrapLoaded: false
+      };
+
+      document.addEventListener('DOMContentLoaded', init);
+
+      function init() {
+        document.getElementById('targetDate').addEventListener('change', function(event) {
+          loadSessionsByDate(event.target.value);
+        });
+
+        document.getElementById('refreshBtn').addEventListener('click', function() {
+          loadSessionsByDate(state.currentDate || '');
+        });
+
+        document.getElementById('clockInBtn').addEventListener('click', onClockIn);
+        document.getElementById('clockOutBtn').addEventListener('click', onClockOut);
+        document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+        document.getElementById('saveEditBtn').addEventListener('click', onSaveEdit);
+        document.getElementById('deleteBtn').addEventListener('click', onDeleteSession);
+        document.getElementById('createSpreadsheetBtn').addEventListener('click', onCreateSpreadsheet);
+        document.getElementById('saveSpreadsheetBtn').addEventListener('click', onSaveSpreadsheetId);
+        document.getElementById('initializeBtn').addEventListener('click', onInitializeSpreadsheet);
+
+        document.getElementById('transportButtons').addEventListener('click', function(event) {
+          const button = event.target.closest('button[data-transport]');
+          if (!button) return;
+          state.selectedTransport = button.dataset.transport;
+          renderTransportGroups();
+        });
+
+        document.getElementById('editTransportButtons').addEventListener('click', function(event) {
+          const button = event.target.closest('button[data-transport]');
+          if (!button) return;
+          state.editTransport = button.dataset.transport;
+          renderTransportGroups();
+        });
+
+        document.getElementById('sessionList').addEventListener('click', function(event) {
+          const editBtn = event.target.closest('button[data-edit-id]');
+          if (!editBtn) return;
+          const id = editBtn.dataset.editId;
+          const session = ((state.data && state.data.sessions) || []).find(function(item) {
+            return item.id === id;
+          });
+          if (session) {
+            openEditModal(session);
+          }
+        });
+
+        loadBootstrap();
+      }
+
+      function setLoading(flag) {
+        state.loading = !!flag;
+        document.getElementById('appRoot').classList.toggle('loading', state.loading);
+      }
+
+      function showBanner(type, message) {
+        const banner = document.getElementById('banner');
+        banner.className = 'banner ' + type;
+        banner.textContent = message;
+      }
+
+      function clearBanner() {
+        const banner = document.getElementById('banner');
+        banner.className = 'banner';
+        banner.textContent = '';
+      }
+
+      function runServer(methodName, args, onSuccess) {
+        setLoading(true);
+        const runner = google.script.run
+          .withSuccessHandler(function(result) {
+            setLoading(false);
+
+            if (!result || result.ok === false) {
+              handleServerError(result);
+              return;
+            }
+
+            if (onSuccess) {
+              onSuccess(result);
+            }
+          })
+          .withFailureHandler(function(error) {
+            setLoading(false);
+            showBanner('error', error && error.message ? error.message : 'Apps Script 実行に失敗しました。');
+          });
+
+        runner[methodName].apply(runner, args || []);
+      }
+
+      function handleServerError(result) {
+        showBanner('error', result && result.message ? result.message : 'サーバー処理に失敗しました。');
+        if (result && result.hint) {
+          renderSetupHints(result.hint);
+        }
+        if (result && result.setupRequired) {
+          showSetupState(result);
+        }
+      }
+
+      function loadBootstrap(dateValue) {
+        clearBanner();
+        runServer('getBootstrapData', [dateValue || ''], function(result) {
+          applyBootstrap(result);
+        });
+      }
+
+      function loadSessionsByDate(dateValue) {
+        clearBanner();
+        if (!state.bootstrapLoaded) {
+          loadBootstrap(dateValue);
+          return;
+        }
+
+        runServer('getSessionsByDate', [dateValue || ''], function(result) {
+          mergeSessionPayload(result);
+          render();
+        });
+      }
+
+      function applyBootstrap(result) {
+        state.data = result;
+        state.currentDate = result.targetDate;
+        state.bootstrapLoaded = true;
+
+        if (!state.selectedTransport) {
+          state.selectedTransport = ((result.transportOptions || [])[0] || {}).value || 'car';
+        }
+
+        document.getElementById('setupCard').style.display = 'none';
+        document.getElementById('mainArea').style.display = 'block';
+        render();
+      }
+
+      function mergeSessionPayload(result) {
+        if (!state.data) {
+          state.data = result;
+        }
+
+        state.currentDate = result.targetDate || state.currentDate;
+        state.data.sessions = result.sessions || [];
+        state.data.summary = result.summary || {
+          totalMinutes: 0,
+          totalLabel: '0h 00m',
+          sessionCount: 0,
+          openCount: 0
+        };
+
+        if (typeof result.openSessionId !== 'undefined') {
+          state.data.openSessionId = result.openSessionId;
+        }
+        if (typeof result.openSession !== 'undefined') {
+          state.data.openSession = result.openSession;
+        }
+        if (result.spreadsheetUrl) {
+          state.data.spreadsheetUrl = result.spreadsheetUrl;
+        }
+      }
+
+      function showSetupState(result) {
+        state.bootstrapLoaded = false;
+        document.getElementById('mainArea').style.display = 'none';
+        document.getElementById('setupCard').style.display = 'block';
+        renderSetupHints((result && result.hint) || []);
+        showBanner('error', (result && result.message) || '初期設定が必要です。');
+      }
+
+      function renderSetupHints(list) {
+        const hintRoot = document.getElementById('setupHints');
+        hintRoot.innerHTML = '';
+        (list || []).forEach(function(item) {
+          const li = document.createElement('li');
+          li.textContent = item;
+          hintRoot.appendChild(li);
+        });
+      }
+
+      function render() {
+        if (!state.data) return;
+
+        document.getElementById('targetDate').value = state.currentDate || state.data.targetDate || '';
+        document.getElementById('sheetLink').href = state.data.spreadsheetUrl || '#';
+        document.getElementById('summaryTotal').textContent = state.data.summary.totalLabel;
+        document.getElementById('summaryCount').textContent = String(state.data.summary.sessionCount);
+        document.getElementById('summaryOpen').textContent = String(state.data.summary.openCount);
+
+        const hasOpen = !!state.data.openSessionId;
+        const openSession = state.data.openSession || ((state.data.sessions || []).find(function(item) {
+          return item.id === state.data.openSessionId;
+        }));
+        document.getElementById('openStatusText').textContent = hasOpen && openSession
+          ? ('出勤中: ' + openSession.startAt + ' / ' + openSession.transportIcon + ' ' + openSession.transportLabel)
+          : '現在、未退勤のセッションはありません。';
+
+        const badge = document.getElementById('openStatusBadge');
+        badge.className = hasOpen ? 'status-open' : 'status-closed';
+        badge.textContent = hasOpen ? '出勤中' : '未稼働';
+
+        document.getElementById('clockInBtn').disabled = hasOpen;
+        document.getElementById('clockOutBtn').disabled = !hasOpen;
+
+        renderTransportGroups();
+        renderSessionList();
+      }
+
+      function renderTransportGroups() {
+        renderTransportGroup('transportButtons', state.selectedTransport);
+        renderTransportGroup('editTransportButtons', state.editTransport);
+      }
+
+      function renderTransportGroup(elementId, selectedValue) {
+        const root = document.getElementById(elementId);
+        const transportOptions = (state.data && state.data.transportOptions) || [
+          { value: 'car', label: '車', icon: '🚗' },
+          { value: 'bicycle', label: '自転車', icon: '🚲' },
+          { value: 'walk', label: '徒歩', icon: '🚶' },
+          { value: 'home', label: '自宅', icon: '🏠' }
+        ];
+
+        root.innerHTML = transportOptions.map(function(item) {
+          const activeClass = item.value === selectedValue ? ' active' : '';
+          return '<button type="button" class="transport-btn' + activeClass + '" data-transport="' + escapeHtml(item.value) + '">' +
+            '<span>' + escapeHtml(item.icon) + '</span><span>' + escapeHtml(item.label) + '</span></button>';
+        }).join('');
+      }
+
+      function renderSessionList() {
+        const list = document.getElementById('sessionList');
+        const sessions = (state.data && state.data.sessions) || [];
+
+        if (!sessions.length) {
+          list.innerHTML = '<div class="empty">この日の記録はまだありません。</div>';
+          return;
+        }
+
+        list.innerHTML = sessions.map(function(item, index) {
+          const statusClass = item.status === 'OPEN' ? 'status-open' : 'status-closed';
+          const statusText = item.status === 'OPEN' ? '出勤中' : '完了';
+          const endLabel = item.endAt ? item.endAt : '未退勤';
+          const noteHtml = item.note ? '<div class="session-note">' + escapeHtml(item.note) + '</div>' : '';
+          return '' +
+            '<div class="session-card">' +
+              '<div class="session-main">' +
+                '<div>' +
+                  '<div class="session-time">' + (index + 1) + '件目 ' + escapeHtml(item.startAt) + ' - ' + escapeHtml(endLabel) + '</div>' +
+                  '<div class="session-meta">' +
+                    '<span>' + escapeHtml(item.transportIcon) + ' ' + escapeHtml(item.transportLabel) + '</span>' +
+                    '<span>' + (item.durationLabel ? escapeHtml(item.durationLabel) : '-') + '</span>' +
+                    '<span class="' + statusClass + '">' + statusText + '</span>' +
+                  '</div>' +
+                  noteHtml +
+                '</div>' +
+                '<div class="small-actions">' +
+                  '<button type="button" class="small-btn" data-edit-id="' + escapeHtml(item.id) + '">編集</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+        }).join('');
+      }
+
+      function onClockIn() {
+        runServer('clockIn', [{
+          transport: state.selectedTransport,
+          note: document.getElementById('noteInput').value
+        }], function(result) {
+          mergeSessionPayload(result);
+          showBanner('success', result.message || '出勤を記録しました。');
+          render();
+          closeModal();
+        });
+      }
+
+      function onClockOut() {
+        runServer('clockOut', [], function(result) {
+          mergeSessionPayload(result);
+          showBanner('success', result.message || '退勤を記録しました。');
+          render();
+          closeModal();
+        });
+      }
+
+      function openEditModal(session) {
+        state.editingSession = session;
+        state.editTransport = session.transport;
+        document.getElementById('editStartAt').value = toDateTimeLocal(session.startAt);
+        document.getElementById('editEndAt').value = toDateTimeLocal(session.endAt);
+        document.getElementById('editNote').value = session.note || '';
+        renderTransportGroups();
+        document.getElementById('editModal').classList.add('open');
+      }
+
+      function closeModal() {
+        state.editingSession = null;
+        document.getElementById('editModal').classList.remove('open');
+      }
+
+      function onSaveEdit() {
+        if (!state.editingSession) return;
+
+        runServer('updateSession', [{
+          id: state.editingSession.id,
+          startAt: document.getElementById('editStartAt').value,
+          endAt: document.getElementById('editEndAt').value,
+          transport: state.editTransport,
+          note: document.getElementById('editNote').value
+        }], function(result) {
+          mergeSessionPayload(result);
+          showBanner('success', result.message || '記録を更新しました。');
+          render();
+          closeModal();
+        });
+      }
+
+      function onDeleteSession() {
+        if (!state.editingSession) return;
+        const ok = window.confirm('この記録を削除しますか？');
+        if (!ok) return;
+
+        runServer('deleteSession', [state.editingSession.id], function(result) {
+          mergeSessionPayload(result);
+          showBanner('success', result.message || '記録を削除しました。');
+          render();
+          closeModal();
+        });
+      }
+
+      function onCreateSpreadsheet() {
+        const title = document.getElementById('newSpreadsheetTitle').value;
+        runServer('createNewSpreadsheet', [title], function(result) {
+          showBanner('success', result.message || '新しい Spreadsheet を作成しました。');
+          loadBootstrap(state.currentDate || '');
+        });
+      }
+
+      function onSaveSpreadsheetId() {
+        const raw = document.getElementById('spreadsheetIdInput').value;
+        runServer('setSpreadsheetId', [raw], function(result) {
+          if (result.spreadsheetUrl) {
+            document.getElementById('sheetLink').href = result.spreadsheetUrl;
+          }
+          showBanner('success', result.message || 'Spreadsheet ID を保存しました。');
+        });
+      }
+
+      function onInitializeSpreadsheet() {
+        runServer('initializeSpreadsheet', [], function(result) {
+          showBanner('success', result.message || 'Spreadsheet を初期化しました。');
+          loadBootstrap(state.currentDate || '');
+        });
+      }
+
+      function toDateTimeLocal(value) {
+        if (!value) return '';
+        return value.replace(' ', 'T').slice(0, 16);
+      }
+
+      function escapeHtml(value) {
+        return String(value || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+    </script>
+  </body>
+</html>

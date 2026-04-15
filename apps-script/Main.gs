@@ -134,6 +134,7 @@ function createNewSpreadsheet(title) {
       rebuildDashboard: true,
       forceSettingsRefresh: true
     });
+    touchDataVersion_(ss);
     return {
       ok: true,
       message: '新しいスプレッドシートを作成し、初期化しました。',
@@ -157,6 +158,7 @@ function initializeSpreadsheetInternal_(ss, rebuildDashboard) {
     forceSettingsRefresh: true
   });
   updateSpreadsheetProperties_(ss);
+  touchDataVersion_(ss);
   return {
     ok: true,
     message: 'スプレッドシートの初期化が完了しました。',
@@ -173,6 +175,7 @@ function rebuildDashboard() {
       rebuildDashboard: true,
       forceSettingsRefresh: true
     });
+    touchDataVersion_(ss);
     return {
       ok: true,
       message: 'Dashboard シートを再構築しました。',
@@ -186,9 +189,16 @@ function getBootstrapData(targetDate) {
   return safeRun_(function() {
     const ss = getSpreadsheet_();
     assertSpreadsheetStructure_(ss);
-    const snapshot = getSessionsSnapshot_(ss);
     const dateKey = normalizeDateKey_(targetDate || getTodayDateKey_());
-    return buildBootstrapPayload_(ss, snapshot, dateKey);
+    const cached = getCachedPayload_(ss, 'bootstrap', dateKey);
+    if (cached) {
+      return cached;
+    }
+
+    const snapshot = getSessionsSnapshot_(ss);
+    const payload = buildBootstrapPayload_(ss, snapshot, dateKey);
+    putCachedPayload_(ss, 'bootstrap', dateKey, payload);
+    return payload;
   });
 }
 
@@ -196,9 +206,16 @@ function getSessionsByDate(targetDate) {
   return safeRun_(function() {
     const ss = getSpreadsheet_();
     assertSpreadsheetStructure_(ss);
-    const snapshot = getSessionsSnapshot_(ss);
     const dateKey = normalizeDateKey_(targetDate || getTodayDateKey_());
-    return buildDatePayload_(ss, snapshot, dateKey);
+    const cached = getCachedPayload_(ss, 'date', dateKey);
+    if (cached) {
+      return cached;
+    }
+
+    const snapshot = getSessionsSnapshot_(ss);
+    const payload = buildDatePayload_(ss, snapshot, dateKey);
+    putCachedPayload_(ss, 'date', dateKey, payload);
+    return payload;
   });
 }
 
@@ -240,13 +257,19 @@ function clockIn(payload) {
       };
 
       appendSession_(ss, record);
+      touchDataVersion_(ss);
 
       const sessions = getSessionsForDateFromSnapshot_(snapshot, workDate);
       sessions.push(copySessionRecord_(record));
       sessions.sort(compareSessionStart_());
+      const allSessions = snapshot.sessions.map(copySessionRecord_);
+      allSessions.push(copySessionRecord_(record));
 
       return buildMutationPayload_(ss, workDate, sessions, record, {
         message: '出勤を記録しました。',
+        todaySummary: buildSummary_(filterSessionsByDate_(allSessions, getTodayDateKey_())),
+        monthSummary: buildMonthSummaryFromSessions_(allSessions, getTodayDateKey_().slice(0, 7)),
+        latestUpdatedAt: findLatestUpdatedAtFromSessions_(allSessions),
         openSessionId: record.id,
         openSession: decorateSession_(record)
       });
@@ -287,14 +310,21 @@ function clockOut() {
       openSession.updatedAt = endTappedAt;
 
       updateSessionRow_(ss, openSession);
+      touchDataVersion_(ss);
 
       const sessions = getSessionsForDateFromSnapshot_(snapshot, openSession.workDate).map(function(item) {
         return item.id === openSession.id ? copySessionRecord_(openSession) : item;
       });
       sessions.sort(compareSessionStart_());
+      const allSessions = snapshot.sessions.map(function(item) {
+        return item.id === openSession.id ? copySessionRecord_(openSession) : copySessionRecord_(item);
+      });
 
       return buildMutationPayload_(ss, openSession.workDate, sessions, null, {
         message: '退勤を記録しました。',
+        todaySummary: buildSummary_(filterSessionsByDate_(allSessions, getTodayDateKey_())),
+        monthSummary: buildMonthSummaryFromSessions_(allSessions, getTodayDateKey_().slice(0, 7)),
+        latestUpdatedAt: findLatestUpdatedAtFromSessions_(allSessions),
         openSessionId: null,
         openSession: null
       });
@@ -368,13 +398,20 @@ function updateSession(payload) {
       }
 
       updateSessionRow_(ss, existing);
+      touchDataVersion_(ss);
 
       const previousDate = snapshot.byId[id].workDate;
       const targetDate = existing.workDate;
       const sessions = buildUpdatedDateSessions_(snapshot, previousDate, targetDate, existing);
+      const allSessions = snapshot.sessions.map(function(item) {
+        return item.id === existing.id ? copySessionRecord_(existing) : copySessionRecord_(item);
+      });
 
       return buildMutationPayload_(ss, targetDate, sessions, willBeOpen ? existing : null, {
         message: '記録を更新しました。',
+        todaySummary: buildSummary_(filterSessionsByDate_(allSessions, getTodayDateKey_())),
+        monthSummary: buildMonthSummaryFromSessions_(allSessions, getTodayDateKey_().slice(0, 7)),
+        latestUpdatedAt: findLatestUpdatedAtFromSessions_(allSessions),
         openSessionId: willBeOpen ? existing.id : null,
         openSession: willBeOpen ? decorateSession_(existing) : null
       });
@@ -405,6 +442,7 @@ function deleteSession(id) {
 
       const sessionsSheet = getSessionsSheet_(ss);
       sessionsSheet.deleteRow(existing.rowIndex);
+      touchDataVersion_(ss);
 
       const sessions = getSessionsForDateFromSnapshot_(snapshot, existing.workDate).filter(function(item) {
         return item.id !== existing.id;
@@ -412,9 +450,15 @@ function deleteSession(id) {
       const openSession = snapshot.openSession && snapshot.openSession.id !== existing.id
         ? decorateSession_(snapshot.openSession)
         : null;
+      const allSessions = snapshot.sessions
+        .filter(function(item) { return item.id !== existing.id; })
+        .map(copySessionRecord_);
 
       return buildMutationPayload_(ss, existing.workDate, sessions, openSession, {
         message: '記録を削除しました。',
+        todaySummary: buildSummary_(filterSessionsByDate_(allSessions, getTodayDateKey_())),
+        monthSummary: buildMonthSummaryFromSessions_(allSessions, getTodayDateKey_().slice(0, 7)),
+        latestUpdatedAt: findLatestUpdatedAtFromSessions_(allSessions),
         openSessionId: openSession ? openSession.id : null,
         openSession: openSession
       });
@@ -479,16 +523,20 @@ function seedDemoData() {
 function buildBootstrapPayload_(ss, snapshot, dateKey) {
   const sessions = decorateSessions_(getSessionsForDateFromSnapshot_(snapshot, dateKey));
   const openSession = snapshot.openSession ? decorateSession_(snapshot.openSession) : null;
+  const todayDate = getTodayDateKey_();
   return {
     ok: true,
     appName: APP_CONFIG.appName,
     version: APP_CONFIG.version,
     targetDate: dateKey,
-    todayDate: getTodayDateKey_(),
+    todayDate: todayDate,
     timezone: getTimezone_(),
     transportOptions: APP_CONFIG.transportOptions,
     sessions: sessions,
     summary: buildSummary_(sessions),
+    todaySummary: buildTodaySummary_(snapshot, todayDate),
+    monthSummary: buildMonthSummary_(snapshot, todayDate.slice(0, 7)),
+    latestUpdatedAt: findLatestUpdatedAt_(snapshot),
     openSessionId: openSession ? openSession.id : null,
     openSession: openSession,
     spreadsheetUrl: ss.getUrl()
@@ -498,11 +546,16 @@ function buildBootstrapPayload_(ss, snapshot, dateKey) {
 function buildDatePayload_(ss, snapshot, dateKey) {
   const sessions = decorateSessions_(getSessionsForDateFromSnapshot_(snapshot, dateKey));
   const openSession = snapshot.openSession ? decorateSession_(snapshot.openSession) : null;
+  const todayDate = getTodayDateKey_();
   return {
     ok: true,
     targetDate: dateKey,
+    todayDate: todayDate,
     sessions: sessions,
     summary: buildSummary_(sessions),
+    todaySummary: buildTodaySummary_(snapshot, todayDate),
+    monthSummary: buildMonthSummary_(snapshot, todayDate.slice(0, 7)),
+    latestUpdatedAt: findLatestUpdatedAt_(snapshot),
     openSessionId: openSession ? openSession.id : null,
     openSession: openSession,
     spreadsheetUrl: ss.getUrl()
@@ -522,8 +575,12 @@ function buildMutationPayload_(ss, targetDate, sessions, openSessionRecord, extr
     ok: true,
     message: options.message || '',
     targetDate: targetDate,
+    todayDate: getTodayDateKey_(),
     sessions: decoratedSessions,
     summary: buildSummary_(decoratedSessions),
+    todaySummary: options.todaySummary || null,
+    monthSummary: options.monthSummary || null,
+    latestUpdatedAt: options.latestUpdatedAt || '',
     openSessionId: typeof options.openSessionId === 'undefined'
       ? (openSession ? openSession.id : null)
       : options.openSessionId,
@@ -547,4 +604,97 @@ function buildUpdatedDateSessions_(snapshot, previousDate, targetDate, updatedRe
   nextSessions.push(copySessionRecord_(updatedRecord));
   nextSessions.sort(compareSessionStart_());
   return nextSessions;
+}
+
+function buildTodaySummary_(snapshot, todayDate) {
+  return buildSummary_(filterSessionsByDate_(snapshot.sessions, todayDate));
+}
+
+function buildMonthSummary_(snapshot, monthKey) {
+  return buildMonthSummaryFromSessions_(snapshot.sessions, monthKey);
+}
+
+function buildMonthSummaryFromSessions_(sessions, monthKey) {
+  const monthlySessions = sessions.filter(function(item) {
+    return item.workDate.indexOf(monthKey) === 0;
+  });
+  const uniqueDates = {};
+  monthlySessions.forEach(function(item) {
+    uniqueDates[item.workDate] = true;
+  });
+
+  const summary = buildSummary_(monthlySessions);
+  summary.monthKey = monthKey;
+  summary.workedDays = Object.keys(uniqueDates).length;
+  return summary;
+}
+
+function findLatestUpdatedAt_(snapshot) {
+  return findLatestUpdatedAtFromSessions_(snapshot.sessions);
+}
+
+function getCachedPayload_(ss, kind, dateKey) {
+  try {
+    const raw = CacheService.getScriptCache().get(buildPayloadCacheKey_(ss, kind, dateKey));
+    if (!raw) {
+      return null;
+    }
+    return JSON.parse(raw);
+  } catch (error) {
+    return null;
+  }
+}
+
+function putCachedPayload_(ss, kind, dateKey, payload) {
+  try {
+    CacheService.getScriptCache().put(
+      buildPayloadCacheKey_(ss, kind, dateKey),
+      JSON.stringify(payload),
+      120
+    );
+  } catch (error) {
+    // Cache は失敗しても本処理を止めない
+  }
+}
+
+function buildPayloadCacheKey_(ss, kind, dateKey) {
+  return [
+    'attendance-ui',
+    APP_CONFIG.version,
+    ss.getId(),
+    getDataVersion_(ss),
+    kind,
+    dateKey
+  ].join(':');
+}
+
+function getDataVersion_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  const key = 'DATA_VERSION_' + ss.getId();
+  return props.getProperty(key) || '0';
+}
+
+function touchDataVersion_(ss) {
+  const props = PropertiesService.getScriptProperties();
+  const key = 'DATA_VERSION_' + ss.getId();
+  const value = String(new Date().getTime());
+  props.setProperty(key, value);
+  return value;
+}
+
+function findLatestUpdatedAtFromSessions_(sessions) {
+  if (!sessions.length) {
+    return '';
+  }
+
+  return sessions.reduce(function(latest, item) {
+    const candidate = item.updatedAt || item.createdAt || '';
+    return candidate > latest ? candidate : latest;
+  }, '');
+}
+
+function filterSessionsByDate_(sessions, dateKey) {
+  return sessions
+    .filter(function(item) { return item.workDate === dateKey; })
+    .map(copySessionRecord_);
 }

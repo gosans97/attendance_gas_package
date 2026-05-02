@@ -334,6 +334,83 @@ function clockOut() {
   });
 }
 
+function createSession(payload) {
+  return safeRun_(function() {
+    const ss = getSpreadsheet_();
+    assertSpreadsheetStructure_(ss);
+
+    const startAt = normalizeDateTimeLocal_((payload && payload.startAt) || '');
+    const endAt = normalizeDateTimeLocal_((payload && payload.endAt) || '');
+    const transport = validateTransport_((payload && payload.transport) || '');
+    const note = sanitizeNote_((payload && payload.note) || '');
+
+    if (!startAt) {
+      throw createAppError_('VALIDATION_ERROR', '開始時刻は必須です。');
+    }
+
+    let durationMinutes = '';
+    if (endAt) {
+      const startMs = parseLocalDateTimeToMs_(startAt);
+      const endMs = parseLocalDateTimeToMs_(endAt);
+      if (endMs < startMs) {
+        throw createAppError_('VALIDATION_ERROR', '終了時刻は開始時刻以降にしてください。');
+      }
+      durationMinutes = Math.round((endMs - startMs) / 60000);
+    }
+
+    const lock = LockService.getScriptLock();
+    lock.waitLock(10000);
+    try {
+      const snapshot = getSessionsSnapshot_(ss);
+      const willBeOpen = !endAt;
+      if (willBeOpen && snapshot.openSession) {
+        throw createAppError_('CONFLICT_ERROR', '未退勤セッションは 1 件までです。先に既存の未退勤セッションを閉じてください。');
+      }
+
+      const now = new Date();
+      const nowText = formatDateTimeSeconds_(now);
+      const record = {
+        id: Utilities.getUuid(),
+        workDate: startAt.slice(0, 10),
+        startAt: startAt,
+        endAt: endAt,
+        startTappedAt: nowText,
+        endTappedAt: endAt ? nowText : '',
+        transport: transport.value,
+        transportLabel: transport.label,
+        note: note,
+        durationMinutes: durationMinutes,
+        status: willBeOpen ? APP_CONFIG.openStatus : APP_CONFIG.closedStatus,
+        createdAt: nowText,
+        updatedAt: nowText
+      };
+
+      appendSession_(ss, record);
+      touchDataVersion_(ss);
+
+      const sessions = getSessionsForDateFromSnapshot_(snapshot, record.workDate);
+      sessions.push(copySessionRecord_(record));
+      sessions.sort(compareSessionStart_());
+
+      const allSessions = snapshot.sessions.map(copySessionRecord_);
+      allSessions.push(copySessionRecord_(record));
+
+      return buildMutationPayload_(ss, record.workDate, sessions, willBeOpen ? record : null, {
+        message: '記録を追加しました。',
+        todaySummary: buildSummary_(filterSessionsByDate_(allSessions, getTodayDateKey_())),
+        monthSummary: buildMonthSummaryFromSessions_(allSessions, getTodayDateKey_().slice(0, 7)),
+        latestUpdatedAt: findLatestUpdatedAtFromSessions_(allSessions),
+        openSessionId: willBeOpen ? record.id : (snapshot.openSession ? snapshot.openSession.id : null),
+        openSession: willBeOpen
+          ? decorateSession_(record)
+          : (snapshot.openSession ? decorateSession_(snapshot.openSession) : null)
+      });
+    } finally {
+      lock.releaseLock();
+    }
+  });
+}
+
 function updateSession(payload) {
   return safeRun_(function() {
     const ss = getSpreadsheet_();

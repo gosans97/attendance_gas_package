@@ -810,7 +810,10 @@
               <div class="section-eyebrow">記録一覧</div>
               <div class="section-title">詳細を確認して必要なら編集します</div>
             </div>
-            <div class="helper-note">一覧は選択中の日付だけを表示します。</div>
+            <div class="inline-actions">
+              <div class="helper-note">一覧は選択中の日付だけを表示します。</div>
+              <button type="button" class="small-btn brand" id="addSessionBtn">＋ 記録を追加</button>
+            </div>
           </div>
           <div id="sessionList" class="session-list"></div>
         </section>
@@ -820,7 +823,7 @@
     <div class="modal" id="editModal">
       <div class="modal-body">
         <div class="row-between">
-          <h2 class="modal-title">記録を編集</h2>
+          <h2 class="modal-title" id="sessionModalTitle">記録を編集</h2>
           <button class="small-btn" id="closeModalBtn">閉じる</button>
         </div>
 
@@ -860,6 +863,7 @@
         editTransport: 'car',
         currentDate: '',
         editingSession: null,
+        sessionModalMode: 'edit',
         loading: false,
         bootstrapLoaded: false
       };
@@ -892,6 +896,7 @@
 
         document.getElementById('clockInBtn').addEventListener('click', onClockIn);
         document.getElementById('clockOutBtn').addEventListener('click', onClockOut);
+        document.getElementById('addSessionBtn').addEventListener('click', openAddSessionModal);
         document.getElementById('closeModalBtn').addEventListener('click', closeModal);
         document.getElementById('saveEditBtn').addEventListener('click', onSaveEdit);
         document.getElementById('deleteBtn').addEventListener('click', onDeleteSession);
@@ -921,7 +926,7 @@
             return item.id === id;
           });
           if (session) {
-            openEditModal(session);
+            openSessionModal(session);
           }
         });
 
@@ -1042,6 +1047,7 @@
         }
 
         state.currentDate = result.targetDate || state.currentDate;
+        state.data.targetDate = result.targetDate || state.data.targetDate || state.currentDate;
         state.data.todayDate = result.todayDate || state.data.todayDate;
         state.data.sessions = result.sessions || [];
         state.data.summary = result.summary || defaultSummary_();
@@ -1277,7 +1283,8 @@
         const sessions = (state.data && state.data.sessions) || [];
 
         if (!sessions.length) {
-          list.innerHTML = '<div class="empty">この日の記録はまだありません。</div>';
+          list.innerHTML = '<div class="empty">この日の記録はまだありません。<br><button type="button" class="small-btn brand" style="margin-top:12px;" id="emptyAddSessionBtn">記録を追加</button></div>';
+          document.getElementById('emptyAddSessionBtn').addEventListener('click', openAddSessionModal);
           return;
         }
 
@@ -1328,31 +1335,56 @@
         });
       }
 
-      function openEditModal(session) {
-        state.editingSession = session;
-        state.editTransport = session.transport;
-        document.getElementById('editStartAt').value = toDateTimeLocal_(session.startAt);
-        document.getElementById('editEndAt').value = toDateTimeLocal_(session.endAt);
-        document.getElementById('editNote').value = session.note || '';
+      function openAddSessionModal() {
+        openSessionModal(null);
+      }
+
+      function openSessionModal(session) {
+        const isAddMode = !session;
+        state.sessionModalMode = isAddMode ? 'add' : 'edit';
+        state.editingSession = session || null;
+        state.editTransport = isAddMode ? state.selectedTransport : session.transport;
+
+        document.getElementById('sessionModalTitle').textContent = isAddMode ? '記録を追加' : '記録を編集';
+        document.getElementById('saveEditBtn').textContent = isAddMode ? '追加する' : '保存';
+        document.getElementById('deleteBtn').style.display = isAddMode ? 'none' : '';
+        document.getElementById('editStartAt').value = isAddMode
+          ? defaultStartDateTimeLocal_()
+          : toDateTimeLocal_(session.startAt);
+        document.getElementById('editEndAt').value = isAddMode ? '' : toDateTimeLocal_(session.endAt);
+        document.getElementById('editNote').value = isAddMode ? '' : (session.note || '');
         renderTransportGroups();
         document.getElementById('editModal').classList.add('open');
       }
 
       function closeModal() {
         state.editingSession = null;
+        state.sessionModalMode = 'edit';
         document.getElementById('editModal').classList.remove('open');
       }
 
       function onSaveEdit() {
-        if (!state.editingSession) return;
-
-        runServer('updateSession', [{
-          id: state.editingSession.id,
+        const payload = {
           startAt: document.getElementById('editStartAt').value,
           endAt: document.getElementById('editEndAt').value,
           transport: state.editTransport,
           note: document.getElementById('editNote').value
-        }], function(result) {
+        };
+
+        if (state.sessionModalMode === 'add') {
+          runServer('createSession', [payload], function(result) {
+            mergeSessionPayload(result);
+            showBanner('success', result.message || '記録を追加しました。');
+            render();
+            closeModal();
+          });
+          return;
+        }
+
+        if (!state.editingSession) return;
+        payload.id = state.editingSession.id;
+
+        runServer('updateSession', [payload], function(result) {
           mergeSessionPayload(result);
           showBanner('success', result.message || '記録を更新しました。');
           render();
@@ -1361,7 +1393,7 @@
       }
 
       function onDeleteSession() {
-        if (!state.editingSession) return;
+        if (state.sessionModalMode === 'add' || !state.editingSession) return;
         if (!window.confirm('この記録を削除しますか？')) return;
 
         runServer('deleteSession', [state.editingSession.id], function(result) {
@@ -1431,6 +1463,11 @@
       function toDateTimeLocal_(value) {
         if (!value) return '';
         return value.replace(' ', 'T').slice(0, 16);
+      }
+
+      function defaultStartDateTimeLocal_() {
+        const dateKey = state.currentDate || ((state.data && state.data.todayDate) || formatDateKey_(new Date()));
+        return dateKey + 'T09:00';
       }
 
       function escapeHtml_(value) {
